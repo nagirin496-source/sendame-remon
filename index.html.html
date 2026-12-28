@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>千溜めレモン | 3Dリズム読み合いバトル</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Google Fonts: Rounded Japanese Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141106;
+      font-family: 'M PLUS Rounded 1c', 'Hiragino Maru Gothic ProN', 'Yu Gothic', sans-serif;
+      color: #fff;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Glass UI Panels */
+    .glass-panel {
+      background: rgba(25, 20, 6, 0.58);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 230, 80, 0.35);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 200, 0.2);
+    }
+
+    .glass-panel-enemy {
+      background: rgba(30, 14, 6, 0.62);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 148, 56, 0.45);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 200, 140, 0.2);
+    }
+
+    /* Action Buttons */
+    .action-btn {
+      position: relative;
+      transition: transform 0.12s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.12s ease, opacity 0.15s ease, filter 0.15s ease;
+      border-bottom-width: 5px;
+      touch-action: manipulation;
+    }
+    .action-btn:not(:disabled):hover {
+      transform: translateY(-3px) scale(1.02);
+      filter: brightness(1.08);
+    }
+    .action-btn:not(:disabled):active {
+      transform: translateY(2px) scale(0.97);
+      border-bottom-width: 2px;
+    }
+    .action-btn:disabled {
+      opacity: 0.38;
+      filter: grayscale(0.65);
+      cursor: not-allowed;
+      border-bottom-width: 3px;
+    }
+
+    .btn-charge {
+      background: linear-gradient(180deg, #ffe955 0%, #f5b700 100%);
+      border-color: #b47800;
+      color: #2b1d00;
+      box-shadow: 0 6px 20px rgba(255, 210, 0, 0.35);
+    }
+    .btn-ha {
+      background: linear-gradient(180deg, #ff9922 0%, #e64900 100%);
+      border-color: #8f2400;
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(255, 100, 20, 0.38);
+    }
+    .btn-barrier {
+      background: linear-gradient(180deg, #5ef2ff 0%, #00a8c6 100%);
+      border-color: #00667a;
+      color: #032229;
+      box-shadow: 0 6px 20px rgba(0, 215, 240, 0.3);
+    }
+    .btn-mirror {
+      background: linear-gradient(135deg, #fff5a8 0%, #ff85d4 45%, #75e9ff 100%);
+      border-color: #9e3d84;
+      color: #290b21;
+      box-shadow: 0 6px 22px rgba(255, 133, 212, 0.42);
+    }
+
+    /* Rhythm Beat Banner */
+    @keyframes beatPop {
+      0% { transform: translate(-50%, -50%) scale(0.55); opacity: 0; }
+      30% { transform: translate(-50%, -50%) scale(1.18); opacity: 1; }
+      75% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.08); opacity: 0; }
+    }
+    .beat-pop {
+      animation: beatPop 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Action Callout Pop (Player & CPU) */
+    @keyframes actionCallPop {
+      0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+      22% { transform: translate(-50%, -50%) scale(1.16); opacity: 1; }
+      75% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.08); opacity: 0; }
+    }
+    .action-call-pop {
+      animation: actionCallPop 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Round Start Banner */
+    @keyframes roundBannerAnim {
+      0% { transform: translate(-50%, -50%) scale(0.75); opacity: 0; }
+      16% { transform: translate(-50%, -50%) scale(1.04); opacity: 1; }
+      78% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+      100% { transform: translate(-50%, -50%) scale(1.06); opacity: 0; }
+    }
+    .round-banner-pop {
+      animation: roundBannerAnim 1.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Screen Flash */
+    @keyframes flashOut {
+      0% { opacity: 0.75; }
+      100% { opacity: 0; }
+    }
+    .flash-active {
+      animation: flashOut 0.38s ease-out forwards;
+    }
+
+    /* Floating Title Glow */
+    .title-glow {
+      text-shadow:
+        0 4px 0 #946200,
+        0 8px 24px rgba(255, 221, 0, 0.65),
+        0 0 40px rgba(255, 240, 120, 0.45);
+    }
+
+    .energy-orb {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #fffde0 0%, #ffe600 50%, #f59e0b 100%);
+      box-shadow: 0 0 10px rgba(255, 230, 0, 0.9), 0 0 18px rgba(255, 200, 0, 0.5);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+    .energy-orb-empty {
+      width: 14px;
+      height: 14px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 235, 120, 0.25);
+    }
+
+    .enemy-orb {
+      width: 13px;
+      height: 13px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 35%, #fff2cc 0%, #ff9d00 50%, #ea580c 100%);
+      box-shadow: 0 0 10px rgba(255, 140, 0, 0.9);
+    }
+
+    /* Result Slide Up */
+    @keyframes popInModal {
+      0% { transform: scale(0.84) translateY(20px); opacity: 0; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .modal-pop {
+      animation: popInModal 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Impact Flash Overlay -->
+  <div id="flash-overlay" class="fixed inset-0 pointer-events-none z-20 opacity-0 bg-yellow-100"></div>
+
+  <!-- Rhythm / Callout Text Center -->
+  <div id="beat-callout" class="fixed left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30 opacity-0 text-center">
+    <div id="beat-callout-text" class="text-5xl sm:text-7xl font-black tracking-wider text-yellow-200 drop-shadow-[0_6px_0_rgba(110,65,0,0.95)] whitespace-nowrap"></div>
+  </div>
+
+  <!-- Round Start Banner (Title + Short Rule Description) -->
+  <div id="round-banner" class="fixed left-1/2 top-[44%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30 opacity-0 text-center w-[92vw] max-w-md">
+    <div class="glass-panel rounded-3xl px-6 py-4 border-2 border-yellow-300/70 shadow-[0_12px_36px_rgba(0,0,0,0.55)]">
+      <div id="round-banner-title" class="text-4xl sm:text-5xl font-black tracking-wider text-yellow-300 drop-shadow-[0_4px_0_rgba(95,52,0,0.95)]"></div>
+      <div id="round-banner-desc" class="text-sm sm:text-base font-extrabold text-yellow-50 mt-1.5 leading-snug"></div>
+    </div>
+  </div>
+
+  <!-- Action Name Callouts (CPU Top / Player Bottom) -->
+  <div id="cpu-action-callout" class="fixed left-1/2 top-[23%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30 opacity-0 text-center">
+    <div id="cpu-action-callout-text" class="px-5 py-1.5 rounded-full text-2xl sm:text-4xl font-black tracking-wider border-2 border-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.5)] whitespace-nowrap"></div>
+  </div>
+  <div id="player-action-callout" class="fixed left-1/2 top-[63%] -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30 opacity-0 text-center">
+    <div id="player-action-callout-text" class="px-5 py-1.5 rounded-full text-2xl sm:text-4xl font-black tracking-wider border-2 border-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.5)] whitespace-nowrap"></div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5 opacity-0 transition-opacity duration-300">
+    <!-- Top Bar: Enemy Status + Controls -->
+    <div class="flex items-start justify-between gap-2 w-full">
+      <!-- Enemy Energy Panel -->
+      <div class="glass-panel-enemy rounded-2xl px-3.5 py-2.5 sm:px-4 sm:py-3 min-w-[165px] sm:min-w-[210px]">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-1.5">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-400 shadow-[0_0_8px_#fb923c]"></span>
+            <span class="text-xs sm:text-sm font-extrabold text-orange-200 tracking-wide">CPU ライバル</span>
+          </div>
+          <span id="cpu-last-move" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-500/25 text-orange-200 border border-orange-400/30 hidden"></span>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <div class="flex items-baseline gap-1">
+            <span class="text-[11px] font-bold text-orange-200/80">溜め</span>
+            <span id="cpu-energy-num" class="text-2xl sm:text-3xl font-black text-orange-300 leading-none">0</span>
+          </div>
+          <div id="cpu-energy-orbs" class="flex items-center gap-1 flex-wrap"></div>
+        </div>
+        <div id="cpu-hp-row" class="mt-1.5 flex items-center gap-1 text-xs font-extrabold text-orange-200/90 hidden">
+          <span class="text-[10px]">LIFE</span>
+          <span id="cpu-hp-hearts" class="tracking-widest leading-none"></span>
+        </div>
+      </div>
+
+      <!-- Top Right Controls: Rules / Sound / Home -->
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <div class="glass-panel rounded-full px-3 py-1.5 text-[11px] font-extrabold text-yellow-200 hidden sm:flex items-center gap-1.5">
+          <span>ROUND</span>
+          <span id="round-num" class="text-yellow-300 font-black">1</span>
+          <span class="opacity-50">/</span>
+          <span>TURN</span>
+          <span id="turn-num" class="text-yellow-300 font-black">1</span>
+          <span class="opacity-50">|</span>
+          <span>連勝</span>
+          <span id="streak-num" class="text-yellow-300 font-black">0</span>
+        </div>
+        <button id="btn-rules" class="glass-panel rounded-full px-3 py-2 text-xs font-black text-yellow-200 hover:bg-yellow-400/20 cursor-pointer transition">
+          ルール
+        </button>
+        <button id="btn-sound" aria-label="サウンド切替" class="glass-panel rounded-full w-9 h-9 flex items-center justify-center text-base hover:bg-yellow-400/20 cursor-pointer transition">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-home" aria-label="タイトルへ" class="glass-panel rounded-full w-9 h-9 flex items-center justify-center text-base hover:bg-yellow-400/20 cursor-pointer transition">
+          🏠
+        </button>
+      </div>
+    </div>
+
+    <!-- Bottom Controls: Player Status + 4 Action Buttons -->
+    <div class="flex flex-col gap-2.5 w-full max-w-2xl mx-auto pointer-events-auto">
+      <div class="flex items-center justify-between gap-2">
+        <!-- Player Energy Panel -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 min-w-[165px]">
+          <div class="flex items-center gap-1.5 mb-1">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-yellow-300 shadow-[0_0_8px_#fde047]"></span>
+            <span class="text-xs sm:text-sm font-extrabold text-yellow-200 tracking-wide">あなた</span>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <div class="flex items-baseline gap-1">
+              <span class="text-[11px] font-bold text-yellow-200/80">溜め</span>
+              <span id="player-energy-num" class="text-2xl sm:text-3xl font-black text-yellow-300 leading-none">0</span>
+            </div>
+            <div id="player-energy-orbs" class="flex items-center gap-1 flex-wrap"></div>
+          </div>
+        </div>
+
+        <!-- Turn Status Pill -->
+        <div id="turn-status-pill" class="glass-panel rounded-full px-3.5 py-2 text-xs sm:text-sm font-extrabold text-yellow-100 text-center">
+          技を選ぼう！
+        </div>
+      </div>
+
+      <!-- 4 Action Buttons Grid -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+        <!-- チャージ -->
+        <button id="btn-charge" data-move="charge" class="action-btn btn-charge rounded-2xl py-3 px-2 sm:py-3.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+          <span class="absolute top-1.5 right-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-black/20 text-amber-950">+1</span>
+          <span class="text-2xl leading-none mb-0.5">🍋</span>
+          <span class="text-base sm:text-lg font-black tracking-tight leading-none">チャージ</span>
+          <span class="text-[10px] font-bold opacity-80">溜めが増える</span>
+        </button>
+
+        <!-- 破 -->
+        <button id="btn-ha" data-move="ha" class="action-btn btn-ha rounded-2xl py-3 px-2 sm:py-3.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+          <span class="absolute top-1.5 right-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-black/25 text-orange-100">-1</span>
+          <span class="text-2xl leading-none mb-0.5">⚡</span>
+          <span class="text-base sm:text-lg font-black tracking-tight leading-none">破</span>
+          <span class="text-[10px] font-bold opacity-90">攻撃ビーム</span>
+        </button>
+
+        <!-- バリア -->
+        <button id="btn-barrier" data-move="barrier" class="action-btn btn-barrier rounded-2xl py-3 px-2 sm:py-3.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+          <span class="absolute top-1.5 right-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-black/15 text-cyan-950">0</span>
+          <span class="text-2xl leading-none mb-0.5">🛡️</span>
+          <span class="text-base sm:text-lg font-black tracking-tight leading-none">バリア</span>
+          <span class="text-[10px] font-bold opacity-85">破を防ぐ</span>
+        </button>
+
+        <!-- ミラー -->
+        <button id="btn-mirror" data-move="mirror" class="action-btn btn-mirror rounded-2xl py-3 px-2 sm:py-3.5 flex flex-col items-center justify-center gap-0.5 cursor-pointer">
+          <span class="absolute top-1.5 right-2 text-[10px] font-black px-1.5 py-0.5 rounded-full bg-black/20 text-fuchsia-950">-3</span>
+          <span class="text-2xl leading-none mb-0.5">🪞</span>
+          <span class="text-base sm:text-lg font-black tracking-tight leading-none">ミラー</span>
+          <span class="text-[10px] font-bold opacity-85">破を反射勝利</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Title Screen Overlay (Floats directly over live 3D arena) -->
+  <div id="title-screen" class="fixed inset-0 z-40 flex flex-col items-center justify-between py-10 sm:py-14 px-4 bg-gradient-to-b from-black/40 via-transparent to-black/65 transition-opacity duration-300">
+    <div class="flex flex-col items-center text-center mt-2">
+      <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-yellow-400/20 border border-yellow-300/50 text-yellow-200 text-xs font-extrabold tracking-widest mb-3 backdrop-blur-sm">
+        🍋 3Dリズム読み合いバトル
+      </div>
+      <h1 class="text-5xl sm:text-7xl font-black text-yellow-300 title-glow tracking-wider leading-tight">
+        千溜めレモン
+      </h1>
+      <!-- Score / Round Badge -->
+      <div class="glass-panel rounded-full px-3.5 py-1 text-xs font-extrabold flex items-center gap-2 mt-3">
+        <span class="text-yellow-200">ROUND <span id="round-progress" class="tracking-widest text-yellow-300">1 / 3</span></span>
+      </div>
+    </div>
+
+    <div class="flex flex-col items-center gap-4 w-full max-w-md">
+      <!-- Quick Visual Rules -->
+      <div class="glass-panel rounded-2xl p-3 sm:p-4 w-full grid grid-cols-4 gap-2 text-center">
+        <div class="flex flex-col items-center">
+          <span class="text-xl">🍋</span>
+          <span class="text-xs font-black text-yellow-300 mt-0.5">チャージ</span>
+          <span class="text-[10px] font-bold text-yellow-100/80">溜め +1</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <span class="text-xl">⚡</span>
+          <span class="text-xs font-black text-orange-300 mt-0.5">破</span>
+          <span class="text-[10px] font-bold text-yellow-100/80">消費 1</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <span class="text-xl">🛡️</span>
+          <span class="text-xs font-black text-cyan-300 mt-0.5">バリア</span>
+          <span class="text-[10px] font-bold text-yellow-100/80">消費 0</span>
+        </div>
+        <div class="flex flex-col items-center">
+          <span class="text-xl">🪞</span>
+          <span class="text-xs font-black text-pink-300 mt-0.5">ミラー</span>
+          <span class="text-[10px] font-bold text-yellow-100/80">消費 3 / 反射</span>
+        </div>
+      </div>
+
+      <!-- Start Button -->
+      <button id="btn-start" class="action-btn btn-charge w-full max-w-xs py-4 rounded-full text-2xl font-black tracking-widest cursor-pointer shadow-[0_10px_30px_rgba(255,220,0,0.45)]">
+        スタート！
+      </button>
+
+      <!-- Subtle Rules Link (keeps initial clean look) -->
+      <button id="btn-title-rules" class="text-xs font-extrabold text-yellow-100/80 hover:text-yellow-200 underline underline-offset-4 transition cursor-pointer">
+        ルール・相性を見る
+      </button>
+    </div>
+  </div>
+
+  <!-- Rules Modal Overlay -->
+  <div id="rules-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-[5px]">
+    <div class="glass-panel rounded-3xl p-5 sm:p-7 w-full max-w-md modal-pop border-2 border-yellow-300/60 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between gap-2 mb-4">
+        <div class="flex items-center gap-2">
+          <span class="text-2xl">🍋</span>
+          <h2 class="text-xl sm:text-2xl font-black text-yellow-300 tracking-wide">千溜めレモン ルール</h2>
+        </div>
+        <button id="btn-close-rules" aria-label="閉じる" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-yellow-100 font-black flex items-center justify-center cursor-pointer transition">
+          ✕
+        </button>
+      </div>
+
+      <!-- Flow -->
+      <div class="bg-black/30 rounded-2xl p-3.5 mb-4 border border-yellow-200/20">
+        <div class="text-xs font-black text-yellow-300 mb-1">基本の流れ</div>
+        <p class="text-xs sm:text-sm font-bold text-yellow-50/90 leading-relaxed">
+          「シーシー！」のリズムに合わせて、4つの技から1つを選んで同時に発動！<br />
+          <b>先に2本（2ラウンド）取った方が勝利！</b> 溜め（エネルギー）を管理して相手の癖を読み切ろう。
+        </p>
+      </div>
+
+      <!-- Moves & Cost -->
+      <div class="grid grid-cols-2 gap-2 mb-4">
+        <div class="bg-yellow-400/15 border border-yellow-300/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-black text-yellow-200">🍋 チャージ</span>
+            <span class="text-[11px] font-black px-1.5 py-0.5 rounded-full bg-yellow-300 text-amber-950">+1</span>
+          </div>
+          <p class="text-[11px] font-bold text-yellow-50/85">溜めを1増やす。<br />ただし攻撃に無防備。</p>
+        </div>
+
+        <div class="bg-orange-500/15 border border-orange-400/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-black text-orange-200">⚡ 破（は）</span>
+            <span class="text-[11px] font-black px-1.5 py-0.5 rounded-full bg-orange-400 text-white">-1</span>
+          </div>
+          <p class="text-[11px] font-bold text-yellow-50/85">極太レーザーで攻撃。<br />相手のチャージ中に直撃で勝利！</p>
+        </div>
+
+        <div class="bg-cyan-400/15 border border-cyan-300/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-black text-cyan-200">🛡️ バリア</span>
+            <span class="text-[11px] font-black px-1.5 py-0.5 rounded-full bg-cyan-300 text-cyan-950">0</span>
+          </div>
+          <p class="text-[11px] font-bold text-yellow-50/85">相手の「破」を防ぐ。<br />溜めは増減しない。</p>
+        </div>
+
+        <div class="bg-pink-400/15 border border-pink-300/40 rounded-xl p-2.5">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-sm font-black text-pink-200">🪞 ミラー</span>
+            <span class="text-[11px] font-black px-1.5 py-0.5 rounded-full bg-pink-300 text-fuchsia-950">-3</span>
+          </div>
+          <p class="text-[11px] font-bold text-yellow-50/85">相手の「破」を吸収＆反射して勝利！<br />来なければ空振り。</p>
+        </div>
+      </div>
+
+      <!-- Matchup Table -->
+      <div class="bg-black/35 rounded-2xl p-3 border border-white/15 mb-4">
+        <div class="text-xs font-black text-yellow-300 mb-2">技の相性表</div>
+        <div class="grid grid-cols-5 gap-1 text-center text-[11px] font-extrabold items-center">
+          <div class="text-yellow-200/70">自＼敵</div>
+          <div>🍋</div>
+          <div>⚡</div>
+          <div>🛡️</div>
+          <div>🪞</div>
+
+          <div class="py-1 text-yellow-200">🍋</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-orange-500/35 text-orange-200">敗</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+
+          <div class="py-1 text-orange-300">⚡</div>
+          <div class="py-1 rounded bg-yellow-400/35 text-yellow-200">勝</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">相殺</div>
+          <div class="py-1 rounded bg-cyan-500/25 text-cyan-200">防</div>
+          <div class="py-1 rounded bg-pink-500/35 text-pink-200">敗</div>
+
+          <div class="py-1 text-cyan-300">🛡️</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-cyan-500/25 text-cyan-200">防</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+
+          <div class="py-1 text-pink-300">🪞</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-pink-400/40 text-yellow-200">勝</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+          <div class="py-1 rounded bg-white/10 text-yellow-100/80">ー</div>
+        </div>
+      </div>
+
+      <button id="btn-rules-ok" class="action-btn btn-charge w-full py-3 rounded-full text-lg font-black cursor-pointer">
+        わかった！
+      </button>
+    </div>
+  </div>
+
+  <!-- Result Modal Overlay -->
+  <div id="result-screen" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-[4px]">
+    <div id="result-card" class="glass-panel rounded-3xl p-6 sm:p-8 w-full max-w-sm text-center modal-pop border-2 border-yellow-300/60">
+      <div id="result-badge" class="inline-block px-3.5 py-1 rounded-full text-xs font-black tracking-widest mb-2"></div>
+      <h2 id="result-title" class="text-4xl sm:text-5xl font-black tracking-tight mb-2"></h2>
+      <p id="result-reason" class="text-sm sm:text-base font-bold text-yellow-100/95 mb-4"></p>
+
+      <!-- Move Summary -->
+      <div class="flex items-center justify-center gap-4 bg-black/30 rounded-2xl py-3 px-4 mb-5 border border-white/10">
+        <div class="flex flex-col items-center">
+          <span class="text-[10px] font-bold text-yellow-200/75">あなた</span>
+          <span id="res-player-move" class="text-2xl my-0.5"></span>
+          <span id="res-player-move-name" class="text-xs font-black text-yellow-200"></span>
+        </div>
+        <span class="text-lg font-black text-yellow-300/70">VS</span>
+        <div class="flex flex-col items-center">
+          <span class="text-[10px] font-bold text-orange-200/75">CPU</span>
+          <span id="res-cpu-move" class="text-2xl my-0.5"></span>
+          <span id="res-cpu-move-name" class="text-xs font-black text-orange-200"></span>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="btn-rematch" class="action-btn btn-charge w-full py-3.5 rounded-full text-xl font-black tracking-wide cursor-pointer">
+          もう一回！
+        </button>
+        <button id="btn-share-x" class="action-btn bg-[#111] hover:bg-[#222] border-black text-white w-full py-2.5 rounded-full text-sm font-extrabold flex items-center justify-center gap-2 cursor-pointer border-b-4">
+          <span>𝕏</span>
+          <span>結果をXでシェア</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 千溜めレモン (Sen-dame Lemon)
+     * 3D Front-to-Back Rhythm Battle Game using Three.js & Web Audio API
+     */
+
+    // =========================================================================
+    // 1. AUDIO SYNTHESIZER (Web Audio API - No external files)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = false;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) {
+            this.ctx = new AudioCtx();
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+      }
+
+      playTone(freq, type, duration, gainVal = 0.15, slideTo = null, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo !== null) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(gainVal, now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playClick() {
+        this.init();
+        this.playTone(620, 'sine', 0.07, 0.12, 880);
+      }
+
+      playBeat(isStrong = false) {
+        this.init();
+        if (isStrong) {
+          this.playTone(190, 'triangle', 0.14, 0.25, 65);
+          this.playTone(740, 'sine', 0.09, 0.12, 520);
+        } else {
+          this.playTone(460, 'triangle', 0.075, 0.14, 300);
+        }
+      }
+
+      playCharge() {
+        this.init();
+        // Swirling suck-in sound
+        this.playTone(260, 'sine', 0.34, 0.14, 980);
+        this.playTone(440, 'triangle', 0.36, 0.09, 1480, 0.04);
+        this.playTone(880, 'sine', 0.18, 0.08, 1760, 0.2);
+      }
+
+      playHa() {
+        this.init();
+        // Heavy bass laser + crackling high beam
+        this.playTone(150, 'sawtooth', 0.42, 0.2, 55);
+        this.playTone(1040, 'sawtooth', 0.32, 0.14, 180);
+        this.playTone(1650, 'square', 0.22, 0.07, 320, 0.02);
+      }
+
+      playBarrier() {
+        this.init();
+        // Crisp crystal energy shield deploy
+        this.playTone(540, 'sine', 0.28, 0.15, 620);
+        this.playTone(1080, 'triangle', 0.25, 0.1, 960, 0.02);
+      }
+
+      playBarrierBlock() {
+        this.init();
+        // Metallic energy deflection clang
+        this.playTone(920, 'square', 0.14, 0.12, 420);
+        this.playTone(1840, 'triangle', 0.26, 0.14, 1280, 0.02);
+      }
+
+      playMirror() {
+        this.init();
+        // Glassy crystalline prism wall deploy
+        const notes = [880, 1174, 1568, 2093];
+        notes.forEach((n, i) => {
+          this.playTone(n, 'sine', 0.3, 0.1, n * 1.03, i * 0.035);
+        });
+      }
+
+      playMirrorAbsorb() {
+        this.init();
+        // Deep inward vacuum sweep
+        this.playTone(1200, 'sine', 0.26, 0.14, 240);
+        this.playTone(620, 'triangle', 0.28, 0.12, 1380, 0.06);
+      }
+
+      playMirrorFire() {
+        this.init();
+        // Massive prismatic counter-cannon
+        this.playTone(120, 'sawtooth', 0.5, 0.24, 48);
+        this.playTone(1320, 'sawtooth', 0.42, 0.16, 220, 0.01);
+        this.playTone(1980, 'triangle', 0.35, 0.11, 880, 0.03);
+      }
+
+      playWin() {
+        this.init();
+        const melody = [523, 659, 784, 1046];
+        melody.forEach((n, i) => {
+          this.playTone(n, 'triangle', 0.26, 0.16, null, i * 0.08);
+        });
+        this.playTone(180, 'sawtooth', 0.35, 0.18, 45);
+      }
+
+      playLose() {
+        this.init();
+        const melody = [392, 349, 293, 220];
+        melody.forEach((n, i) => {
+          this.playTone(n, 'sawtooth', 0.28, 0.12, n * 0.9, i * 0.1);
+        });
+      }
+
+      playClash() {
+        this.init();
+        this.playTone(260, 'square', 0.22, 0.15, 70);
+        this.playTone(1100, 'triangle', 0.16, 0.12, 320);
+      }
+    }
+
+    // =========================================================================
+    // 2. GAME STATE, CONSTANTS & UI REFERENCES
+    // =========================================================================
+    const sfx = new SoundEngine();
+
+    const MAX_NORMAL_ROUNDS = 3;
+
+    const MOVES = {
+      charge:  { name: 'チャージ', emoji: '🍋', cost: 0, calloutClass: 'bg-yellow-400 text-amber-950' },
+      ha:      { name: '破',       emoji: '⚡', cost: 1, calloutClass: 'bg-orange-500 text-white' },
+      barrier: { name: 'バリア',   emoji: '🛡️', cost: 0, calloutClass: 'bg-cyan-400 text-cyan-950' },
+      mirror:  { name: 'ミラー',   emoji: '🪞', cost: 3, calloutClass: 'bg-pink-400 text-fuchsia-950' },
+    };
+
+    const state = {
+      screen: 'title', // 'title' | 'playing' | 'result'
+      round: 1,
+      bestRound: 1,
+      turn: 1,
+      streak: 0,
+      playerWins: 0,
+      cpuWins: 0,
+      playerEnergy: 0,
+      cpuEnergy: 0,
+      cpuHp: 1,
+      cpuMaxHp: 1,
+      playerHistory: [],
+      busy: false,
+      lastResult: null,
+    };
+
+    const ui = {
+      canvas: document.getElementById('game-canvas'),
+      flashOverlay: document.getElementById('flash-overlay'),
+      beatCallout: document.getElementById('beat-callout'),
+      beatCalloutText: document.getElementById('beat-callout-text'),
+      roundBanner: document.getElementById('round-banner'),
+      roundBannerTitle: document.getElementById('round-banner-title'),
+      roundBannerDesc: document.getElementById('round-banner-desc'),
+      cpuActionCallout: document.getElementById('cpu-action-callout'),
+      cpuActionCalloutText: document.getElementById('cpu-action-callout-text'),
+      playerActionCallout: document.getElementById('player-action-callout'),
+      playerActionCalloutText: document.getElementById('player-action-callout-text'),
+
+      hud: document.getElementById('hud'),
+      cpuLastMove: document.getElementById('cpu-last-move'),
+      cpuEnergyNum: document.getElementById('cpu-energy-num'),
+      cpuEnergyOrbs: document.getElementById('cpu-energy-orbs'),
+      cpuHpRow: document.getElementById('cpu-hp-row'),
+      cpuHpHearts: document.getElementById('cpu-hp-hearts'),
+      roundNum: document.getElementById('round-num'),
+      turnNum: document.getElementById('turn-num'),
+      streakNum: document.getElementById('streak-num'),
+      roundProgress: document.getElementById('round-progress'),
+
+      playerEnergyNum: document.getElementById('player-energy-num'),
+      playerEnergyOrbs: document.getElementById('player-energy-orbs'),
+      turnStatusPill: document.getElementById('turn-status-pill'),
+
+      btnRules: document.getElementById('btn-rules'),
+      btnTitleRules: document.getElementById('btn-title-rules'),
+      btnCloseRules: document.getElementById('btn-close-rules'),
+      btnRulesOk: document.getElementById('btn-rules-ok'),
+      rulesModal: document.getElementById('rules-modal'),
+      btnSound: document.getElementById('btn-sound'),
+      soundIcon: document.getElementById('sound-icon'),
+      btnHome: document.getElementById('btn-home'),
+
+      titleScreen: document.getElementById('title-screen'),
+      btnStart: document.getElementById('btn-start'),
+
+      resultScreen: document.getElementById('result-screen'),
+      resultBadge: document.getElementById('result-badge'),
+      resultTitle: document.getElementById('result-title'),
+      resultReason: document.getElementById('result-reason'),
+      resPlayerMove: document.getElementById('res-player-move'),
+      resPlayerMoveName: document.getElementById('res-player-move-name'),
+      resCpuMove: document.getElementById('res-cpu-move'),
+      resCpuMoveName: document.getElementById('res-cpu-move-name'),
+      btnRematch: document.getElementById('btn-rematch'),
+      btnShareX: document.getElementById('btn-share-x'),
+
+      actionButtons: {
+        charge: document.getElementById('btn-charge'),
+        ha: document.getElementById('btn-ha'),
+        barrier: document.getElementById('btn-barrier'),
+        mirror: document.getElementById('btn-mirror'),
+      },
+    };
+
+    function renderOrbs(container, count, cls) {
+      if (!container) return;
+      container.innerHTML = '';
+      const maxVisible = 6;
+      const shown = Math.min(count, maxVisible);
+      for (let i = 0; i < shown; i++) {
+        const orb = document.createElement('span');
+        orb.className = cls;
+        container.appendChild(orb);
+      }
+      if (count === 0) {
+        const empty = document.createElement('span');
+        empty.className = 'energy-orb-empty';
+        container.appendChild(empty);
+      }
+    }
+
+    function updateHUD() {
+      ui.playerEnergyNum.textContent = state.playerEnergy;
+      ui.cpuEnergyNum.textContent = state.cpuEnergy;
+      ui.roundNum.textContent = state.round;
+      ui.turnNum.textContent = state.turn;
+      ui.streakNum.textContent = state.streak;
+      if (ui.roundProgress) {
+        ui.roundProgress.textContent = `${Math.min(state.round, MAX_NORMAL_ROUNDS)} / ${MAX_NORMAL_ROUNDS}`;
+      }
+
+      renderOrbs(ui.playerEnergyOrbs, state.playerEnergy, 'energy-orb');
+      renderOrbs(ui.cpuEnergyOrbs, state.cpuEnergy, 'enemy-orb');
+
+      if (state.cpuMaxHp > 1) {
+        ui.cpuHpRow.classList.remove('hidden');
+        ui.cpuHpHearts.textContent = '❤️'.repeat(Math.max(0, state.cpuHp)) + '🖤'.repeat(Math.max(0, state.cpuMaxHp - state.cpuHp));
+      } else {
+        ui.cpuHpRow.classList.add('hidden');
+      }
+
+      Object.entries(ui.actionButtons).forEach(([move, btn]) => {
+        if (!btn) return;
+        const canAfford = state.playerEnergy >= MOVES[move].cost;
+        btn.disabled = state.busy || !canAfford || state.screen !== 'playing';
+      });
+    }
+
+    function triggerCallout(el, textEl, text, className, animClass) {
+      if (!el || !textEl) return;
+      el.classList.remove(animClass);
+      void el.offsetWidth;
+      textEl.textContent = text;
+      textEl.className = className;
+      el.classList.add(animClass);
+    }
+
+    function showBeatCallout(text, colorClass = 'text-yellow-200') {
+      triggerCallout(
+        ui.beatCallout,
+        ui.beatCalloutText,
+        text,
+        `text-5xl sm:text-7xl font-black tracking-wider ${colorClass} drop-shadow-[0_6px_0_rgba(110,65,0,0.95)] whitespace-nowrap`,
+        'beat-pop'
+      );
+    }
+
+    function showRoundBanner(title, desc, titleColorClass = 'text-yellow-300') {
+      if (!ui.roundBanner) return;
+      ui.roundBanner.classList.remove('round-banner-pop');
+      void ui.roundBanner.offsetWidth;
+      ui.roundBannerTitle.textContent = title;
+      ui.roundBannerTitle.className = `text-4xl sm:text-5xl font-black tracking-wider ${titleColorClass} drop-shadow-[0_4px_0_rgba(95,52,0,0.95)]`;
+      ui.roundBannerDesc.textContent = desc;
+      ui.roundBanner.classList.add('round-banner-pop');
+    }
+
+    function showActionCallout(isPlayer, move) {
+      const m = MOVES[move];
+      const el = isPlayer ? ui.playerActionCallout : ui.cpuActionCallout;
+      const textEl = isPlayer ? ui.playerActionCalloutText : ui.cpuActionCalloutText;
+      triggerCallout(
+        el,
+        textEl,
+        `${m.emoji} ${m.name}！`,
+        `px-5 py-1.5 rounded-full text-2xl sm:text-4xl font-black tracking-wider border-2 border-white/60 shadow-[0_8px_24px_rgba(0,0,0,0.5)] whitespace-nowrap ${m.calloutClass}`,
+        'action-call-pop'
+      );
+    }
+
+    function triggerFlash(bgClass = 'bg-yellow-100') {
+      if (!ui.flashOverlay) return;
+      ui.flashOverlay.classList.remove('flash-active', 'bg-yellow-100', 'bg-orange-200', 'bg-pink-100');
+      void ui.flashOverlay.offsetWidth;
+      ui.flashOverlay.classList.add(bgClass, 'flash-active');
+    }
+
+    function resolveOutcome(pMove, cMove) {
+      if (pMove === 'charge') state.playerEnergy += 1;
+      else state.playerEnergy -= MOVES[pMove].cost;
+
+      if (cMove === 'charge') state.cpuEnergy += 1;
+      else state.cpuEnergy -= MOVES[cMove].cost;
+
+      if (pMove === 'mirror' && cMove === 'ha') {
+        return { winner: 'player', reason: 'ミラーで「破」を反射して撃破！' };
+      }
+      if (cMove === 'mirror' && pMove === 'ha') {
+        return { winner: 'cpu', reason: 'CPUのミラーに「破」を反射された！' };
+      }
+      if (pMove === 'ha' && cMove === 'charge') {
+        return { winner: 'player', reason: 'チャージ中のスキに「破」が直撃！' };
+      }
+      if (cMove === 'ha' && pMove === 'charge') {
+        return { winner: 'cpu', reason: 'チャージ中にCPUの「破」を浴びた！' };
+      }
+      if (pMove === 'ha' && cMove === 'ha') {
+        return { winner: null, reason: 'お互いに「破」で相殺！' };
+      }
+      if (pMove === 'ha' && cMove === 'barrier') {
+        return { winner: null, reason: 'CPUのバリアに防がれた！' };
+      }
+      if (cMove === 'ha' && pMove === 'barrier') {
+        return { winner: null, reason: 'バリアで「破」を防いだ！' };
+      }
+      if (pMove === 'mirror' && cMove !== 'ha') {
+        return { winner: null, reason: 'ミラー空振り！' };
+      }
+      if (cMove === 'mirror' && pMove !== 'ha') {
+        return { winner: null, reason: 'CPUのミラー空振り！' };
+      }
+      return { winner: null, reason: 'にらみ合い！次の一手を決めろ' };
+    }
+
+    function pickWeighted(options) {
+      const total = options.reduce((sum, o) => sum + Math.max(0, o.weight), 0);
+      if (total <= 0) return 'charge';
+      let r = Math.random() * total;
+      for (const o of options) {
+        r -= Math.max(0, o.weight);
+        if (r <= 0) return o.move;
+      }
+      return options[options.length - 1].move;
+    }
+
+    function chooseCpuMove() {
+      const cE = state.cpuEnergy;
+      const pE = state.playerEnergy;
+      const hist = state.playerHistory;
+      const last = hist[hist.length - 1];
+      const prev = hist[hist.length - 2];
+
+      let wCharge = pE === 0 ? 68 : 52;
+      let wHa = cE >= 1 ? (pE === 0 ? 32 : 34) : 0;
+      let wBarrier = pE === 0 ? 5 : 36;
+      let wMirror = (cE >= 3 && pE >= 1) ? 28 : 0;
+
+      if (cE >= 5) {
+        wCharge = 10;
+        if (cE >= 1) wHa += 20;
+      }
+
+      // 履歴を覚えて読み合い
+      if (last === 'charge' && prev === 'charge') {
+        if (cE >= 1) wHa += 28;
+        if (pE >= 1) wBarrier += 14;
+        if (cE >= 3 && pE >= 1) wMirror += 14;
+      } else if (last === 'barrier' && prev === 'barrier') {
+        wCharge += 22;
+      } else if (last === 'ha' && pE >= 1) {
+        wBarrier += 18;
+        if (cE >= 3) wMirror += 20;
+      }
+
+      // 連勝・ラウンド進行で少し鋭くなる
+      if (state.streak >= 2 || state.round >= 3) {
+        if (cE >= 3 && pE >= 1) wMirror += 10 + Math.min(state.round, 8) * 2;
+      }
+
+      const opts = [
+        { move: 'charge', weight: wCharge },
+        { move: 'ha', weight: wHa },
+        { move: 'barrier', weight: wBarrier },
+        { move: 'mirror', weight: wMirror },
+      ];
+      return pickWeighted(opts);
+    }
+
+    // =========================================================================
+    // 3. THREE.JS 3D SCENE & EFFECTS
+    // =========================================================================
+    let scene, camera, renderer;
+    let playerGroup, cpuGroup, playerAura, cpuAura;
+    let playerHands, cpuHands;
+    let playerShield, playerShieldInner, cpuShield, cpuShieldInner;
+    let playerMirrorWall, playerMirrorCore, cpuMirrorWall, cpuMirrorCore;
+    let cpuBodyMat, arenaRing, bgParticles;
+    let playerBounce = 0;
+    let cpuBounce = 0;
+    let playerHandPose = 'idle'; // 'idle' | 'charge' | 'ha' | 'barrier' | 'mirror'
+    let cpuHandPose = 'idle';
+    let playerPoseTimer = 0;
+    let cpuPoseTimer = 0;
+    let camShake = 0;
+    let camZoomTarget = 0; // 0: normal, 1: zoom CPU, -1: zoom Player
+    const camBasePos = new THREE.Vector3(0, 4.7, 9.2);
+    const camBaseLook = new THREE.Vector3(0, 1.3, -1.2);
+    const activeEffects = [];
+
+    function createFighter(bodyColor, isPlayer) {
+      const group = new THREE.Group();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: bodyColor,
+        roughness: 0.34,
+        metalness: 0.08,
+        emissive: new THREE.Color(bodyColor),
+        emissiveIntensity: 0.14,
+      });
+
+      // Lemon oval body
+      const bodyGeo = new THREE.SphereGeometry(0.95, 28, 22);
+      bodyGeo.scale(1.0, 1.18, 0.95);
+      const body = new THREE.Mesh(bodyGeo, bodyMat);
+      body.position.y = 1.25;
+      body.castShadow = true;
+      group.add(body);
+
+      // Cute top lemon tip + leaf
+      const tipGeo = new THREE.ConeGeometry(0.28, 0.42, 16);
+      const tip = new THREE.Mesh(tipGeo, bodyMat);
+      tip.position.y = 2.42;
+      group.add(tip);
+
+      const leafMat = new THREE.MeshStandardMaterial({ color: '#4ade80', roughness: 0.5 });
+      const leafGeo = new THREE.SphereGeometry(0.26, 12, 10);
+      leafGeo.scale(1.4, 0.3, 0.65);
+      const leaf = new THREE.Mesh(leafGeo, leafMat);
+      leaf.position.set(0.28, 2.48, 0);
+      leaf.rotation.z = 0.42;
+      group.add(leaf);
+
+      // Eyes
+      const eyeMat = new THREE.MeshBasicMaterial({ color: '#1b1408' });
+      const eyeGeo = new THREE.SphereGeometry(0.11, 12, 10);
+      const eyeZ = isPlayer ? -0.84 : 0.84;
+      const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeL.position.set(-0.3, 1.48, eyeZ);
+      const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+      eyeR.position.set(0.3, 1.48, eyeZ);
+      group.add(eyeL, eyeR);
+
+      // Cute Sphere Hands (左右の球体の手)
+      const handMat = new THREE.MeshStandardMaterial({
+        color: '#fff8c4',
+        roughness: 0.35,
+        metalness: 0.05,
+        emissive: new THREE.Color(bodyColor),
+        emissiveIntensity: 0.12,
+      });
+      const handGeo = new THREE.SphereGeometry(0.28, 16, 14);
+      const handL = new THREE.Mesh(handGeo, handMat);
+      const handR = new THREE.Mesh(handGeo, handMat);
+      handL.position.set(-1.18, 1.25, 0);
+      handR.position.set(1.18, 1.25, 0);
+      handL.castShadow = true;
+      handR.castShadow = true;
+      group.add(handL, handR);
+      const hands = { L: handL, R: handR, isPlayer };
+
+      // Energy Aura Ring under feet
+      const auraGeo = new THREE.RingGeometry(1.1, 1.42, 32);
+      const auraMat = new THREE.MeshBasicMaterial({
+        color: isPlayer ? '#ffe600' : '#ff9d00',
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+      });
+      const aura = new THREE.Mesh(auraGeo, auraMat);
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.y = 0.08;
+      group.add(aura);
+
+      // Barrier Double Shield
+      const shield = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(1.58, 1),
+        new THREE.MeshBasicMaterial({ color: '#2de2ff', wireframe: true, transparent: true, opacity: 0 })
+      );
+      shield.position.y = 1.3;
+      group.add(shield);
+
+      const shieldInner = new THREE.Mesh(
+        new THREE.SphereGeometry(1.42, 20, 16),
+        new THREE.MeshBasicMaterial({ color: '#7ef9ff', transparent: true, opacity: 0, side: THREE.DoubleSide })
+      );
+      shieldInner.position.y = 1.3;
+      group.add(shieldInner);
+
+      // Mirror Translucent Prism Wall
+      const mirrorWall = new THREE.Group();
+      const paneMat = new THREE.MeshBasicMaterial({
+        color: '#ff9ae8',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+      });
+      const frameMat = new THREE.MeshBasicMaterial({
+        color: '#fff5b8',
+        wireframe: true,
+        transparent: true,
+        opacity: 0,
+      });
+      const sheenMat = new THREE.MeshBasicMaterial({
+        color: '#75f2ff',
+        transparent: true,
+        opacity: 0,
+        side: THREE.DoubleSide,
+      });
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.3), paneMat);
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.35, 0.08), frameMat);
+      const sheen = new THREE.Mesh(new THREE.RingGeometry(0.65, 0.82, 24), sheenMat);
+      mirrorWall.add(pane, frame, sheen);
+      mirrorWall.position.set(0, 1.35, isPlayer ? -1.45 : 1.45);
+      mirrorWall.visible = false;
+      mirrorWall.userData = { paneMat, frameMat, sheenMat };
+      group.add(mirrorWall);
+
+      const mirrorCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 16, 12),
+        new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0 })
+      );
+      mirrorCore.position.set(0, 1.35, isPlayer ? -1.45 : 1.45);
+      group.add(mirrorCore);
+
+      return { group, bodyMat, aura, eyeL, eyeR, hands, shield, shieldInner, mirrorWall, mirrorCore };
+    }
+
+    function applyCpuAppearance(roundNum) {
+      if (!cpuBodyMat || !cpuGroup) return;
+      const palette = ['#ff8c1a', '#ff6b2b', '#e63946', '#c026d3', '#7c3aed', '#0ea5e9'];
+      const color = palette[Math.min(roundNum - 1, palette.length - 1)];
+      cpuBodyMat.color.set(color);
+      cpuBodyMat.emissive.set(color);
+      cpuBodyMat.emissiveIntensity = Math.min(0.45, 0.14 + (roundNum - 1) * 0.07);
+      const sc = 1 + Math.min(roundNum - 1, 5) * 0.05;
+      cpuGroup.scale.set(sc, sc, sc);
+    }
+
+    function init3D() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color('#1a1406');
+      scene.fog = new THREE.Fog('#1a1406', 12, 32);
+
+      camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 100);
+      camera.position.copy(camBasePos);
+      camera.lookAt(camBaseLook);
+
+      renderer = new THREE.WebGLRenderer({ canvas: ui.canvas, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      // Lights
+      scene.add(new THREE.AmbientLight('#fff6d6', 0.85));
+      const dirLight = new THREE.DirectionalLight('#fff2b2', 1.15);
+      dirLight.position.set(5, 10, 7);
+      scene.add(dirLight);
+      const rimLight = new THREE.PointLight('#ff9d00', 1.2, 20);
+      rimLight.position.set(0, 4, -6);
+      scene.add(rimLight);
+
+      // Arena floor
+      const floor = new THREE.Mesh(
+        new THREE.CircleGeometry(10, 48),
+        new THREE.MeshStandardMaterial({ color: '#2b220c', roughness: 0.78, metalness: 0.12 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      scene.add(floor);
+
+      arenaRing = new THREE.Mesh(
+        new THREE.RingGeometry(6.8, 7.1, 48),
+        new THREE.MeshBasicMaterial({ color: '#ffe033', side: THREE.DoubleSide, transparent: true, opacity: 0.4 })
+      );
+      arenaRing.rotation.x = -Math.PI / 2;
+      arenaRing.position.y = 0.03;
+      scene.add(arenaRing);
+
+      // Background floating citrus sparkles
+      const pCount = 90;
+      const pPositions = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 5 + Math.random() * 9;
+        pPositions[i * 3] = Math.cos(ang) * rad;
+        pPositions[i * 3 + 1] = 0.6 + Math.random() * 7;
+        pPositions[i * 3 + 2] = Math.sin(ang) * rad - 1;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      bgParticles = new THREE.Points(
+        pGeo,
+        new THREE.PointsMaterial({ color: '#ffe966', size: 0.16, transparent: true, opacity: 0.65 })
+      );
+      scene.add(bgParticles);
+
+      // Fighters
+      const p = createFighter('#ffe11a', true);
+      playerGroup = p.group;
+      playerAura = p.aura;
+      playerHands = p.hands;
+      playerShield = p.shield;
+      playerShieldInner = p.shieldInner;
+      playerMirrorWall = p.mirrorWall;
+      playerMirrorCore = p.mirrorCore;
+      playerGroup.position.set(0, 0, 3.2);
+      scene.add(playerGroup);
+
+      const c = createFighter('#ff8c1a', false);
+      cpuGroup = c.group;
+      cpuBodyMat = c.bodyMat;
+      cpuAura = c.aura;
+      cpuHands = c.hands;
+      cpuShield = c.shield;
+      cpuShieldInner = c.shieldInner;
+      cpuMirrorWall = c.mirrorWall;
+      cpuMirrorCore = c.mirrorCore;
+      cpuGroup.position.set(0, 0, -4.4);
+      scene.add(cpuGroup);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function spawnChargeGather(isPlayer) {
+      const zPos = isPlayer ? 3.2 : -4.4;
+      const color = isPlayer ? '#ffe84d' : '#ffaa33';
+      if (isPlayer) playerBounce = 0.55;
+      else cpuBounce = 0.55;
+
+      const targetPos = new THREE.Vector3(0, 1.35, zPos);
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + Math.random() * 0.4;
+        const rad = 2.0 + Math.random() * 1.1;
+        const startPos = new THREE.Vector3(Math.cos(ang) * rad, 0.5 + Math.random() * 2.2, zPos + Math.sin(ang) * rad);
+        const orb = new THREE.Mesh(
+          new THREE.SphereGeometry(0.11, 8, 8),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
+        );
+        orb.position.copy(startPos);
+        scene.add(orb);
+        activeEffects.push({ type: 'gather', mesh: orb, startPos, targetPos, life: 0, maxLife: 0.45 + Math.random() * 0.15 });
+      }
+    }
+
+    function spawnBeam(fromPlayer, isMirrorCounter = false) {
+      const startZ = fromPlayer ? 2.1 : -3.3;
+      const endZ = fromPlayer ? -4.3 : 3.1;
+      const outerColor = isMirrorCounter ? '#ff55dd' : (fromPlayer ? '#ffe02b' : '#ff7b00');
+
+      const beamGroup = new THREE.Group();
+      const coreMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 1 });
+      const outerMat = new THREE.MeshBasicMaterial({ color: outerColor, transparent: true, opacity: 0.65 });
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 1, 16), coreMat);
+      const outer = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 1, 16), outerMat);
+      core.rotation.x = Math.PI / 2;
+      outer.rotation.x = Math.PI / 2;
+      beamGroup.add(outer, core);
+      beamGroup.position.set(0, 1.35, startZ);
+      scene.add(beamGroup);
+
+      activeEffects.push({
+        type: 'beam',
+        mesh: beamGroup,
+        coreMat,
+        outerMat,
+        startZ,
+        endZ,
+        life: 0,
+        maxLife: 0.42,
+      });
+
+      const muzzle = new THREE.Mesh(
+        new THREE.SphereGeometry(0.55, 14, 12),
+        new THREE.MeshBasicMaterial({ color: '#fff8c2', transparent: true, opacity: 1 })
+      );
+      muzzle.position.set(0, 1.35, startZ);
+      scene.add(muzzle);
+      activeEffects.push({ type: 'muzzle', mesh: muzzle, life: 0, maxLife: 0.28 });
+    }
+
+    function spawnBurst(zPos, color = '#ffe84d', count = 28) {
+      for (let i = 0; i < count; i++) {
+        const spark = new THREE.Mesh(
+          new THREE.BoxGeometry(0.14, 0.14, 0.14),
+          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 })
+        );
+        spark.position.set(0, 1.35, zPos);
+        const vel = new THREE.Vector3(
+          (Math.random() - 0.5) * 9,
+          2 + Math.random() * 6,
+          (Math.random() - 0.5) * 9
+        );
+        scene.add(spark);
+        activeEffects.push({ type: 'particle', mesh: spark, vel, life: 0, maxLife: 0.55 + Math.random() * 0.25 });
+      }
+    }
+
+    // =========================================================================
+    // REALISTIC LEMON PROCEDURAL TEXTURES (CanvasTexture - No external images)
+    // =========================================================================
+    function createLemonCrossSectionTexture(peelHex = '#f5d000', fleshHex = '#ffe84d') {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      const rOuter = size * 0.48;
+      const rPith = size * 0.43;
+      const rFlesh = size * 0.39;
+
+      // Clear background
+      ctx.clearRect(0, 0, size, size);
+
+      // 1. Outer yellow peel with subtle oil-gland dots
+      ctx.beginPath();
+      ctx.arc(cx, cy, rOuter, 0, Math.PI * 2);
+      ctx.fillStyle = peelHex;
+      ctx.fill();
+
+      // 2. White pith (albedo) layer
+      ctx.beginPath();
+      ctx.arc(cx, cy, rPith, 0, Math.PI * 2);
+      const pithGrad = ctx.createRadialGradient(cx, cy, rFlesh * 0.9, cx, cy, rPith);
+      pithGrad.addColorStop(0, '#fffdf2');
+      pithGrad.addColorStop(0.75, '#f9f5dc');
+      pithGrad.addColorStop(1, '#ede4b6');
+      ctx.fillStyle = pithGrad;
+      ctx.fill();
+
+      // 3. Pulp segments (9 juicy segments)
+      const segments = 9;
+      const segStep = (Math.PI * 2) / segments;
+      const gap = 0.075;
+
+      for (let i = 0; i < segments; i++) {
+        const a0 = i * segStep + gap * 0.5;
+        const a1 = (i + 1) * segStep - gap * 0.5;
+        const rInner = size * 0.05;
+
+        // Segment clipping path (rounded wedge)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a0) * rInner, cy + Math.sin(a0) * rInner);
+        ctx.arc(cx, cy, rFlesh, a0, a1);
+        ctx.lineTo(cx + Math.cos(a1) * rInner, cy + Math.sin(a1) * rInner);
+        ctx.arc(cx, cy, rInner, a1, a0, true);
+        ctx.closePath();
+
+        // Translucent juicy base gradient
+        const segGrad = ctx.createRadialGradient(cx, cy, rInner, cx, cy, rFlesh);
+        segGrad.addColorStop(0, '#fff5a6');
+        segGrad.addColorStop(0.35, fleshHex);
+        segGrad.addColorStop(0.85, '#f7cf26');
+        segGrad.addColorStop(1, '#e8b900');
+        ctx.fillStyle = segGrad;
+        ctx.fill();
+
+        // Fine pulp vesicles (砂じょうの粒々)
+        ctx.clip();
+        for (let v = 0; v < 52; v++) {
+          const frac = 0.14 + Math.random() * 0.84;
+          const va = a0 + Math.random() * (a1 - a0);
+          const vr = rInner + (rFlesh - rInner) * frac;
+          const vx = cx + Math.cos(va) * vr;
+          const vy = cy + Math.sin(va) * vr;
+          const vLen = 7 + Math.random() * 14;
+          const vThick = 2.2 + Math.random() * 3.0;
+
+          ctx.save();
+          ctx.translate(vx, vy);
+          ctx.rotate(va + (Math.random() - 0.5) * 0.16);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, vLen, vThick, 0, 0, Math.PI * 2);
+          ctx.fillStyle = Math.random() > 0.35 ? 'rgba(255, 250, 196, 0.42)' : 'rgba(235, 175, 0, 0.28)';
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Juicy glossy highlight inside segment
+        ctx.beginPath();
+        ctx.arc(cx, cy, rFlesh * 0.72, a0 + 0.05, a1 - 0.05);
+        ctx.strokeStyle = 'rgba(255, 255, 235, 0.32)';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+
+        ctx.restore();
+
+        // Small seed near center in a few segments
+        if (i === 1 || i === 4 || i === 7) {
+          const sa = (a0 + a1) * 0.5 + (Math.random() - 0.5) * 0.1;
+          const sr = size * (0.095 + Math.random() * 0.02);
+          const sx = cx + Math.cos(sa) * sr;
+          const sy = cy + Math.sin(sa) * sr;
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(sa + 0.3);
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 10, 5.5, 0, 0, Math.PI * 2);
+          ctx.fillStyle = '#f6ecd0';
+          ctx.fill();
+          ctx.strokeStyle = '#d4c398';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      // 4. Center white pith core
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.048, 0, Math.PI * 2);
+      ctx.fillStyle = '#fffdf4';
+      ctx.fill();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createLemonRindTexture(peelHex = '#f5d000') {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Base yellow peel
+      ctx.fillStyle = peelHex;
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle mottled shading & oil-gland dimples (油胞のつぶつぶ)
+      for (let i = 0; i < 650; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 1.2 + Math.random() * 2.6;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(180, 125, 0, 0.2)' : 'rgba(255, 250, 180, 0.28)';
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    // ネタ演出：レモンがきれいに八つ切り（輪切り4＋くし切り4）になって散らばる
+    function spawnLemonSlices(isPlayer) {
+      const targetGroup = isPlayer ? playerGroup : cpuGroup;
+      const zPos = isPlayer ? 3.2 : -4.4;
+      const peelHex = isPlayer ? '#f5d000' : (cpuBodyMat ? `#${cpuBodyMat.color.getHexString()}` : '#ff8c1a');
+      const fleshHex = isPlayer ? '#ffe84d' : '#ffd166';
+
+      // 本体を一旦隠す
+      targetGroup.visible = false;
+
+      // Procedural CanvasTextures
+      const crossTex = createLemonCrossSectionTexture(peelHex, fleshHex);
+      const rindTex = createLemonRindTexture(peelHex);
+
+      // Shared juicy glossy materials (low roughness for fresh citrus sheen)
+      const rindMat = new THREE.MeshStandardMaterial({
+        map: rindTex,
+        bumpMap: rindTex,
+        bumpScale: 0.04,
+        roughness: 0.34,
+        metalness: 0.04,
+      });
+
+      const faceMat = new THREE.MeshStandardMaterial({
+        map: crossTex,
+        emissive: new THREE.Color('#6b5200'),
+        emissiveIntensity: 0.12,
+        roughness: 0.14,
+        metalness: 0.06,
+      });
+
+      const sliceCount = 8;
+      const sliceAngle = (Math.PI * 2) / sliceCount;
+
+      for (let i = 0; i < sliceCount; i++) {
+        const angle = i * sliceAngle;
+        const sliceGroup = new THREE.Group();
+        const isWheelSlice = i % 2 === 0; // 偶数＝輪切り（コイン型）4ピース、奇数＝くし切り（半月型）4ピース
+
+        if (isWheelSlice) {
+          // --- 輪切り（コイン型） ---
+          const radius = 0.72 + Math.random() * 0.1;
+          const thickness = 0.17;
+          const wheelGeo = new THREE.CylinderGeometry(radius, radius, thickness, 28);
+          // CylinderGeometry material array: [side, topCap, bottomCap]
+          const wheelMesh = new THREE.Mesh(wheelGeo, [rindMat, faceMat, faceMat]);
+          wheelMesh.rotation.x = Math.PI * 0.5 + (Math.random() - 0.5) * 0.5;
+          wheelMesh.rotation.z = Math.random() * Math.PI * 2;
+          sliceGroup.add(wheelMesh);
+        } else {
+          // --- くし切り（半月型） ---
+          const radius = 0.8 + Math.random() * 0.08;
+          const thickness = 0.22;
+          const halfGeo = new THREE.CylinderGeometry(radius, radius, thickness, 20, 1, false, 0, Math.PI);
+          // 曲面＋上下断面
+          const halfMesh = new THREE.Mesh(halfGeo, [rindMat, faceMat, faceMat]);
+          sliceGroup.add(halfMesh);
+
+          // 半月の直線側（切り口断面）を白いワタ＆果肉テクスチャで塞ぐ
+          const cutGeo = new THREE.PlaneGeometry(radius * 2, thickness);
+          const cutMat = new THREE.MeshStandardMaterial({
+            map: crossTex,
+            roughness: 0.16,
+            metalness: 0.05,
+            side: THREE.DoubleSide,
+          });
+          const cutFace = new THREE.Mesh(cutGeo, cutMat);
+          cutFace.position.set(0, 0, 0);
+          sliceGroup.add(cutFace);
+
+          sliceGroup.rotation.x = Math.PI * 0.35 + (Math.random() - 0.5) * 0.4;
+          sliceGroup.rotation.z = Math.random() * Math.PI;
+        }
+
+        sliceGroup.position.set(0, 1.32, zPos);
+        sliceGroup.rotation.y = angle;
+
+        // 外側＋上方向へきれいに散らばる初速度
+        const midAngle = angle + sliceAngle * 0.5;
+        const speed = 3.2 + Math.random() * 1.5;
+        const vel = new THREE.Vector3(
+          Math.sin(midAngle) * speed,
+          4.2 + Math.random() * 1.9,
+          Math.cos(midAngle) * speed
+        );
+        const rotVel = new THREE.Vector3(
+          (Math.random() - 0.5) * 8.5,
+          (Math.random() - 0.5) * 6.5,
+          (Math.random() - 0.5) * 8.5
+        );
+
+        scene.add(sliceGroup);
+        activeEffects.push({
+          type: 'lemonSlice',
+          mesh: sliceGroup,
+          vel,
+          rotVel,
+          life: 0,
+          maxLife: 2.2,
+        });
+      }
+    }
+
+    function pulseShield(shield, innerMesh, isBlocking = false) {
+      if (!shield || !innerMesh) return;
+      activeEffects.push({
+        type: 'shield',
+        mesh: shield,
+        innerMesh,
+        life: 0,
+        maxLife: isBlocking ? 0.68 : 0.55,
+      });
+    }
+
+    function pulseMirrorWall(wall, coreMesh, duration = 0.78, isAbsorbing = false) {
+      if (!wall || !coreMesh) return;
+      wall.visible = true;
+      activeEffects.push({
+        type: 'mirrorWall',
+        mesh: wall,
+        coreMesh,
+        isAbsorbing,
+        life: 0,
+        maxLife: duration,
+      });
+    }
+
+    function setHandPose(isPlayer, pose, duration = 0.85) {
+      if (isPlayer) {
+        playerHandPose = pose;
+        playerPoseTimer = duration;
+      } else {
+        cpuHandPose = pose;
+        cpuPoseTimer = duration;
+      }
+    }
+
+    function updateHands(hands, pose, t) {
+      if (!hands) return;
+      const forward = hands.isPlayer ? -1 : 1; // プレイヤーは奥(-Z)、CPUは手前(+Z)が正面
+      let lx = -1.18, ly = 1.25 + Math.sin(t * 3.5) * 0.08, lz = 0;
+      let rx = 1.18, ry = 1.25 + Math.sin(t * 3.5 + 0.5) * 0.08, rz = 0;
+
+      if (pose === 'charge') {
+        lx = -1.35; ly = 1.35; lz = forward * 0.25;
+        rx = 1.35;  ry = 1.35; rz = forward * 0.25;
+      } else if (pose === 'ha') {
+        // 両手を前に突き出す
+        lx = -0.48; ly = 1.32; lz = forward * 1.42;
+        rx = 0.48;  ry = 1.32; rz = forward * 1.42;
+      } else if (pose === 'barrier') {
+        // 体の前で軽くガード
+        lx = -0.62; ly = 1.42; lz = forward * 0.95;
+        rx = 0.62;  ry = 1.42; rz = forward * 0.95;
+      } else if (pose === 'mirror') {
+        // 両手を上に高く掲げる
+        lx = -0.82; ly = 2.65; lz = forward * 0.25;
+        rx = 0.82;  ry = 2.65; rz = forward * 0.25;
+      }
+
+      hands.L.position.lerp(new THREE.Vector3(lx, ly, lz), 0.22);
+      hands.R.position.lerp(new THREE.Vector3(rx, ry, rz), 0.22);
+    }
+
+    // Animation Loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.getElapsedTime();
+
+      // Idle breathing & floating + charge bounce
+      const bobSpeed = state.screen === 'playing' ? 4.5 : 2.6;
+      playerBounce = Math.max(0, playerBounce - dt * 1.4);
+      cpuBounce = Math.max(0, cpuBounce - dt * 1.4);
+      playerGroup.position.y = Math.sin(t * bobSpeed) * 0.1 + Math.sin(playerBounce * Math.PI * 2.8) * playerBounce * 0.7;
+      cpuGroup.position.y = Math.sin(t * bobSpeed + 1.4) * 0.1 + Math.sin(cpuBounce * Math.PI * 2.8) * cpuBounce * 0.7;
+
+      // Update Hand Poses
+      if (playerPoseTimer > 0) {
+        playerPoseTimer -= dt;
+        if (playerPoseTimer <= 0) playerHandPose = 'idle';
+      }
+      if (cpuPoseTimer > 0) {
+        cpuPoseTimer -= dt;
+        if (cpuPoseTimer <= 0) cpuHandPose = 'idle';
+      }
+      updateHands(playerHands, playerHandPose, t);
+      updateHands(cpuHands, cpuHandPose, t);
+
+      // Rotate aura rings based on energy
+      playerAura.rotation.z = t * (1 + state.playerEnergy * 0.8);
+      playerAura.material.opacity = state.playerEnergy > 0 ? Math.min(0.85, 0.25 + state.playerEnergy * 0.16) : 0;
+      const pScale = 1 + Math.min(state.playerEnergy, 6) * 0.11 + Math.sin(t * 7) * 0.04;
+      playerAura.scale.set(pScale, pScale, 1);
+
+      cpuAura.rotation.z = -t * (1 + state.cpuEnergy * 0.8);
+      cpuAura.material.opacity = state.cpuEnergy > 0 ? Math.min(0.85, 0.25 + state.cpuEnergy * 0.16) : 0;
+      const cScale = 1 + Math.min(state.cpuEnergy, 6) * 0.11 + Math.sin(t * 7 + 1) * 0.04;
+      cpuAura.scale.set(cScale, cScale, 1);
+
+      // Rotate arena rim & particles
+      arenaRing.rotation.z = t * 0.15;
+      bgParticles.rotation.y = t * 0.05;
+
+      // Update active VFX
+      for (let i = activeEffects.length - 1; i >= 0; i--) {
+        const fx = activeEffects[i];
+        fx.life += dt;
+        const p = Math.min(1, fx.life / fx.maxLife);
+
+        if (fx.type === 'gather') {
+          const ease = p * p;
+          fx.mesh.position.lerpVectors(fx.startPos, fx.targetPos, ease);
+          const s = 1.15 * (1 - p * 0.5);
+          fx.mesh.scale.set(s, s, s);
+          fx.mesh.material.opacity = 1 - p * 0.6;
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'ringPulse') {
+          const sc = 0.6 + p * (fx.maxScale - 0.6);
+          fx.mesh.scale.set(sc, sc, sc);
+          fx.mesh.material.opacity = (1 - p) * 0.85;
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'muzzle') {
+          const sc = 0.5 + Math.sin(p * Math.PI) * 1.45;
+          fx.mesh.scale.set(sc, sc, sc);
+          fx.mesh.material.opacity = 1 - p;
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'beam') {
+          const curZ = THREE.MathUtils.lerp(fx.startZ, fx.endZ, Math.min(1, p * 1.65));
+          const len = Math.max(0.2, Math.abs(curZ - fx.startZ));
+          fx.mesh.position.z = (fx.startZ + curZ) / 2;
+          const pulse = 1 + Math.sin(p * Math.PI * 6) * 0.14;
+          const fadeWidth = p < 0.65 ? 1 : (1 - p) / 0.35;
+          fx.mesh.scale.set(pulse * fadeWidth, pulse * fadeWidth, len);
+          fx.coreMat.opacity = p < 0.7 ? 1 : (1 - p) / 0.3;
+          fx.outerMat.opacity = (p < 0.7 ? 0.65 : ((1 - p) / 0.3) * 0.65);
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'particle') {
+          fx.vel.y -= 14 * dt;
+          fx.mesh.position.addScaledVector(fx.vel, dt);
+          fx.mesh.rotation.x += 5 * dt;
+          fx.mesh.rotation.y += 6 * dt;
+          fx.mesh.material.opacity = 1 - p;
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'shield') {
+          fx.mesh.rotation.y += 4.5 * dt;
+          fx.innerMesh.rotation.y -= 2.2 * dt;
+          const alpha = Math.sin(p * Math.PI);
+          fx.mesh.material.opacity = alpha * 0.85;
+          fx.innerMesh.material.opacity = alpha * 0.28;
+          const sc = 0.92 + alpha * 0.16;
+          fx.mesh.scale.set(sc, sc, sc);
+          fx.innerMesh.scale.set(sc, sc, sc);
+          if (p >= 1) {
+            fx.mesh.material.opacity = 0;
+            fx.innerMesh.material.opacity = 0;
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'mirrorWall') {
+          const { paneMat, frameMat, sheenMat } = fx.mesh.userData;
+          const env = p < 0.15 ? p / 0.15 : (p > 0.82 ? (1 - p) / 0.18 : 1);
+          paneMat.opacity = env * (fx.isAbsorbing ? 0.56 : 0.38);
+          frameMat.opacity = env * 0.95;
+          sheenMat.opacity = env * 0.85;
+          const sc = p < 0.18 ? 0.55 + (p / 0.18) * 0.45 : 1.0;
+          fx.mesh.scale.set(sc, sc, 1);
+          if (fx.isAbsorbing) {
+            const cPulse = Math.sin(p * Math.PI);
+            fx.coreMesh.material.opacity = cPulse * 0.95;
+            const cs = 0.4 + cPulse * 1.15;
+            fx.coreMesh.scale.set(cs, cs, cs);
+          } else {
+            fx.coreMesh.material.opacity = 0;
+          }
+          if (p >= 1) {
+            paneMat.opacity = 0;
+            frameMat.opacity = 0;
+            sheenMat.opacity = 0;
+            fx.coreMesh.material.opacity = 0;
+            fx.mesh.visible = false;
+            activeEffects.splice(i, 1);
+          }
+        } else if (fx.type === 'lemonSlice') {
+          fx.vel.y -= 13 * dt;
+          fx.mesh.position.addScaledVector(fx.vel, dt);
+          fx.mesh.rotation.x += fx.rotVel.x * dt;
+          fx.mesh.rotation.y += fx.rotVel.y * dt;
+          fx.mesh.rotation.z += fx.rotVel.z * dt;
+          // 床で軽くバウンド
+          if (fx.mesh.position.y < 0.25) {
+            fx.mesh.position.y = 0.25;
+            fx.vel.y = Math.abs(fx.vel.y) * 0.35;
+            fx.vel.x *= 0.72;
+            fx.vel.z *= 0.72;
+            fx.rotVel.multiplyScalar(0.65);
+          }
+          if (p >= 1) {
+            scene.remove(fx.mesh);
+            activeEffects.splice(i, 1);
+          }
+        }
+      }
+
+      // Camera movement & shake
+      const desiredPos = camBasePos.clone();
+      const desiredLook = camBaseLook.clone();
+      if (state.screen === 'title') {
+        desiredPos.x = Math.sin(t * 0.35) * 2.2;
+        desiredPos.y = 4.6 + Math.sin(t * 0.5) * 0.25;
+      } else if (camZoomTarget === 1) {
+        desiredPos.set(1.2, 2.9, 1.5);
+        desiredLook.set(0, 1.3, -4.2);
+      } else if (camZoomTarget === -1) {
+        desiredPos.set(-1.2, 2.9, -1.2);
+        desiredLook.set(0, 1.3, 3.2);
+      }
+
+      camera.position.lerp(desiredPos, 0.08);
+      if (camShake > 0.005) {
+        camera.position.x += (Math.random() - 0.5) * camShake;
+        camera.position.y += (Math.random() - 0.5) * camShake;
+        camShake *= 0.86;
+      } else {
+        camShake = 0;
+      }
+      camera.lookAt(desiredLook);
+
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 4. GAME FLOW & EVENT HANDLERS
+    // =========================================================================
+    function wait(ms) {
+      return new Promise((res) => setTimeout(res, ms));
+    }
+
+    function startMatch() {
+      sfx.playClick();
+      state.screen = 'playing';
+      state.playerWins = 0;
+      state.cpuWins = 0;
+      state.round = 1;
+      state.playerHistory = []; // 新しい挑戦の開始時のみリセット（ラウンド間は引き継ぎ）
+      state.busy = false;
+      camZoomTarget = 0;
+
+      ui.titleScreen.classList.add('opacity-0', 'pointer-events-none');
+      ui.resultScreen.classList.add('hidden');
+      ui.resultScreen.classList.remove('flex');
+      ui.hud.classList.remove('opacity-0');
+      setupRound(1);
+    }
+
+    function setupRound(roundNum) {
+      state.round = roundNum;
+      if (roundNum > state.bestRound) state.bestRound = roundNum;
+      state.turn = 1;
+      state.screen = 'playing';
+      state.busy = false;
+      camZoomTarget = 0;
+
+      // 八つ切りで非表示になっていたファイターを復元
+      if (playerGroup) playerGroup.visible = true;
+      if (cpuGroup) cpuGroup.visible = true;
+
+      applyCpuAppearance(roundNum);
+
+      if (roundNum === 1) {
+        state.playerEnergy = 0;
+        state.cpuEnergy = 0;
+        state.cpuMaxHp = 1;
+        state.cpuHp = 1;
+        showRoundBanner('ROUND 1', 'お互い溜め0・ライフ1の真剣勝負！', 'text-yellow-300');
+        ui.turnStatusPill.textContent = '【R1】お互い溜め0・ライフ1でスタート！';
+      } else if (roundNum === 2) {
+        state.playerEnergy = 1;
+        state.cpuEnergy = 1;
+        state.cpuMaxHp = 1;
+        state.cpuHp = 1;
+        showRoundBanner('ROUND 2', 'お互い溜め1スタート！初手から「破」OK', 'text-amber-300');
+        ui.turnStatusPill.textContent = '【R2】お互い溜め1からスタート！（初手から破OK）';
+      } else if (roundNum === 3) {
+        state.playerEnergy = 0;
+        state.cpuEnergy = 1;
+        state.cpuMaxHp = 3;
+        state.cpuHp = 3;
+        showRoundBanner('ROUND 3', '相手のみ溜め1＆ライフ3のボス戦！', 'text-orange-300');
+        ui.turnStatusPill.textContent = '【R3】相手のみ溜め1＆ライフ3！（ボス戦）';
+      } else {
+        // Endless Mode: Round 3 rule continues forever with stronger CPU
+        state.playerEnergy = 0;
+        state.cpuEnergy = 1;
+        state.cpuMaxHp = 3;
+        state.cpuHp = 3;
+        showRoundBanner(`ROUND ${roundNum}`, 'エンドレス！記憶を引き継いでさらに強化', 'text-pink-300');
+        ui.turnStatusPill.textContent = `【R${roundNum}】記憶引き継ぎ＆相手が強化！`;
+      }
+
+      ui.cpuLastMove.classList.add('hidden');
+      updateHUD();
+    }
+
+    async function handlePlayerMove(pMove) {
+      if (state.screen !== 'playing' || state.busy) return;
+      if (state.playerEnergy < MOVES[pMove].cost) return;
+
+      state.busy = true;
+      updateHUD();
+      sfx.playClick();
+
+      const cMove = chooseCpuMove();
+      ui.turnStatusPill.textContent = 'シーシー！';
+
+      // Rhythm Countdown ("シーシー！" -> 技名!)
+      showBeatCallout('シーシー！', 'text-yellow-200');
+      sfx.playBeat(false);
+      await wait(780);
+
+      showBeatCallout(`${MOVES[pMove].name}！`, 'text-amber-300');
+      sfx.playBeat(true);
+      camShake = 0.25;
+
+      // Set Hand Poses (破＝前に出す / ミラー＝上に上げる など)
+      setHandPose(true, pMove, 0.95);
+      setHandPose(false, cMove, 0.95);
+
+      // Show Player & CPU action callout text ("破！" / "ミラー！" etc.)
+      showActionCallout(true, pMove);
+      showActionCallout(false, cMove);
+
+      // Show CPU move tag
+      ui.cpuLastMove.textContent = `${MOVES[cMove].emoji} ${MOVES[cMove].name}`;
+      ui.cpuLastMove.classList.remove('hidden');
+
+      // Trigger Visual Effects & Sounds for both moves
+      const isPlayerMirrorWin = pMove === 'mirror' && cMove === 'ha';
+      const isCpuMirrorWin = cMove === 'mirror' && pMove === 'ha';
+      const isPlayerBlocking = pMove === 'barrier' && cMove === 'ha';
+      const isCpuBlocking = cMove === 'barrier' && pMove === 'ha';
+
+      if (pMove === 'charge') {
+        spawnChargeGather(true);
+        sfx.playCharge();
+      } else if (pMove === 'barrier') {
+        pulseShield(playerShield, playerShieldInner, isPlayerBlocking);
+        if (isPlayerBlocking) {
+          spawnBurst(2.2, '#b8faff', 22);
+          sfx.playBarrierBlock();
+        } else {
+          sfx.playBarrier();
+        }
+      } else if (pMove === 'mirror') {
+        pulseMirrorWall(playerMirrorWall, playerMirrorCore, isPlayerMirrorWin ? 1.05 : 0.78, isPlayerMirrorWin);
+        sfx.playMirror();
+      } else if (pMove === 'ha') {
+        spawnBeam(true, false);
+        sfx.playHa();
+        camShake = 0.35;
+      }
+
+      if (cMove === 'charge') {
+        spawnChargeGather(false);
+        if (pMove !== 'charge') sfx.playCharge();
+      } else if (cMove === 'barrier') {
+        pulseShield(cpuShield, cpuShieldInner, isCpuBlocking);
+        if (isCpuBlocking) {
+          spawnBurst(-3.4, '#b8faff', 22);
+          sfx.playBarrierBlock();
+        } else if (pMove !== 'barrier') {
+          sfx.playBarrier();
+        }
+      } else if (cMove === 'mirror') {
+        pulseMirrorWall(cpuMirrorWall, cpuMirrorCore, isCpuMirrorWin ? 1.05 : 0.78, isCpuMirrorWin);
+        if (pMove !== 'mirror') sfx.playMirror();
+      } else if (cMove === 'ha') {
+        spawnBeam(false, false);
+        if (pMove !== 'ha') sfx.playHa();
+        camShake = 0.35;
+      }
+
+      // Resolve Outcome
+      const outcome = resolveOutcome(pMove, cMove);
+      state.playerHistory.push(pMove);
+      if (state.playerHistory.length > 6) state.playerHistory.shift();
+      updateHUD();
+
+      // Special 2-stage mirror absorb -> counter-cannon VFX
+      if (isPlayerMirrorWin) {
+        await wait(240);
+        showBeatCallout('反射！', 'text-pink-300');
+        sfx.playMirrorAbsorb();
+        triggerFlash('bg-pink-100');
+        await wait(280);
+        spawnBeam(true, true);
+        spawnBurst(-4.4, '#ff6ee0', 42);
+        sfx.playMirrorFire();
+        camShake = 1.0;
+      } else if (isCpuMirrorWin) {
+        await wait(240);
+        showBeatCallout('反射！', 'text-pink-300');
+        sfx.playMirrorAbsorb();
+        triggerFlash('bg-pink-100');
+        await wait(280);
+        spawnBeam(false, true);
+        spawnBurst(3.2, '#ff6ee0', 42);
+        sfx.playMirrorFire();
+        camShake = 1.0;
+      } else if (outcome.winner === 'player') {
+        await wait(160);
+        spawnBurst(-4.4, '#fff033', 42);
+        triggerFlash('bg-yellow-100');
+        camShake = 0.9;
+      } else if (outcome.winner === 'cpu') {
+        await wait(160);
+        spawnBurst(3.2, '#ff6a00', 42);
+        triggerFlash('bg-orange-200');
+        camShake = 0.9;
+      } else if (pMove === 'ha' && cMove === 'ha') {
+        await wait(150);
+        spawnBurst(-0.6, '#fff8b0', 30);
+        sfx.playClash();
+        camShake = 0.55;
+      }
+
+      if (outcome.winner) {
+        if (outcome.winner === 'player') {
+          state.cpuHp -= 1;
+          camZoomTarget = 1;
+          spawnBurst(-4.4, '#ffe84d', 48);
+          updateHUD();
+
+          // Round 3で相手のライフが残っている場合はバトル継続！
+          if (state.cpuHp > 0) {
+            sfx.playWin();
+            ui.turnStatusPill.textContent = `${outcome.reason}（残りライフ ${state.cpuHp}）`;
+            showBeatCallout(`残り${state.cpuHp}！`, 'text-yellow-300');
+            await wait(700);
+            camZoomTarget = 0;
+            state.turn += 1;
+            state.busy = false;
+            updateHUD();
+            return;
+          }
+
+          sfx.playWin();
+          ui.turnStatusPill.textContent = outcome.reason;
+
+          // クリアしたらまずズーム→ワンテンポ（タメ）→八つ切り！
+          if (state.round === MAX_NORMAL_ROUNDS) {
+            showBeatCallout('3R制覇！エンドレス突入！', 'text-yellow-300');
+          } else {
+            showBeatCallout(`ROUND ${state.round} クリア！`, 'text-yellow-300');
+          }
+          await wait(450);
+          spawnLemonSlices(false);
+          camShake = 0.5;
+
+          state.streak += 1;
+          await wait(1150);
+          setupRound(state.round + 1);
+          return;
+        } else {
+          state.cpuWins += 1;
+          camZoomTarget = -1;
+          sfx.playLose();
+          updateHUD();
+          ui.turnStatusPill.textContent = outcome.reason;
+          state.screen = 'result';
+          state.lastResult = { ...outcome, pMove, cMove };
+          state.streak = 0;
+          showBeatCallout('敗北…', 'text-orange-400');
+          // ズームしてからワンテンポ（タメ）→八つ切り！
+          await wait(450);
+          spawnLemonSlices(true);
+          camShake = 0.55;
+        }
+        updateHUD();
+        await wait(1200);
+        showResultModal(outcome, pMove, cMove);
+      } else {
+        ui.turnStatusPill.textContent = outcome.reason;
+        state.turn += 1;
+        await wait(520);
+        state.busy = false;
+        updateHUD();
+      }
+    }
+
+    function showResultModal(outcome, pMove, cMove) {
+      const isWin = outcome.winner === 'player';
+      ui.resultBadge.textContent = isWin ? `CLEAR! (${state.streak}連勝)` : `到達: ROUND ${state.round} (${state.streak}連勝)`;
+      ui.resultBadge.className = isWin
+        ? 'inline-block px-3.5 py-1 rounded-full text-xs font-black tracking-widest mb-2 bg-yellow-300 text-amber-950'
+        : 'inline-block px-3.5 py-1 rounded-full text-xs font-black tracking-widest mb-2 bg-orange-500 text-white';
+
+      ui.resultTitle.textContent = isWin ? '勝利！' : `ROUND ${state.round} 敗退`;
+      ui.resultTitle.className = isWin
+        ? 'text-4xl sm:text-5xl font-black tracking-tight mb-2 text-yellow-300 drop-shadow'
+        : 'text-4xl sm:text-5xl font-black tracking-tight mb-2 text-orange-400 drop-shadow';
+
+      ui.resultReason.textContent = outcome.reason;
+      ui.resPlayerMove.textContent = MOVES[pMove].emoji;
+      ui.resPlayerMoveName.textContent = MOVES[pMove].name;
+      ui.resCpuMove.textContent = MOVES[cMove].emoji;
+      ui.resCpuMoveName.textContent = MOVES[cMove].name;
+
+      ui.resultScreen.classList.remove('hidden');
+      ui.resultScreen.classList.add('flex');
+    }
+
+    function shareToX() {
+      if (!state.lastResult) return;
+      const isWin = state.lastResult.winner === 'player';
+      const text = isWin
+        ? `🍋【千溜めレモン】でROUND ${state.round}突破！（${state.streak}連勝中）\n${state.lastResult.reason}\n#千溜めレモン #ブラウザゲーム`
+        : `🍋【千溜めレモン】でROUND ${state.round}まで到達！\n${state.lastResult.reason}\n#千溜めレモン #ブラウザゲーム`;
+      const url = `https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    // Bind Events
+    function openRulesModal() {
+      sfx.playClick();
+      ui.rulesModal.classList.remove('hidden');
+      ui.rulesModal.classList.add('flex');
+    }
+
+    function closeRulesModal() {
+      sfx.playClick();
+      ui.rulesModal.classList.add('hidden');
+      ui.rulesModal.classList.remove('flex');
+    }
+
+    ui.btnStart.addEventListener('click', startMatch);
+    ui.btnRematch.addEventListener('click', startMatch);
+    ui.btnShareX.addEventListener('click', shareToX);
+    ui.btnRules.addEventListener('click', openRulesModal);
+    ui.btnTitleRules.addEventListener('click', openRulesModal);
+    ui.btnCloseRules.addEventListener('click', closeRulesModal);
+    ui.btnRulesOk.addEventListener('click', closeRulesModal);
+    ui.rulesModal.addEventListener('click', (e) => {
+      if (e.target === ui.rulesModal) closeRulesModal();
+    });
+
+    ui.btnSound.addEventListener('click', () => {
+      const muted = sfx.toggleMute();
+      ui.soundIcon.textContent = muted ? '🔇' : '🔊';
+    });
+
+    ui.btnHome.addEventListener('click', () => {
+      sfx.playClick();
+      state.screen = 'title';
+      camZoomTarget = 0;
+      if (playerGroup) playerGroup.visible = true;
+      if (cpuGroup) cpuGroup.visible = true;
+      ui.titleScreen.classList.remove('opacity-0', 'pointer-events-none');
+      ui.resultScreen.classList.add('hidden');
+      ui.resultScreen.classList.remove('flex');
+      ui.hud.classList.add('opacity-0');
+    });
+
+    Object.entries(ui.actionButtons).forEach(([move, btn]) => {
+      btn.addEventListener('click', () => handlePlayerMove(move));
+    });
+
+    // Init & Run
+    window.addEventListener('load', () => {
+      init3D();
+      updateHUD();
+      animate();
+    });
+  </script>
+</body>
+</html>
